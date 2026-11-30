@@ -253,7 +253,8 @@ fi
 # (home-folder installs: ~/.codex/hooks.json). It is what makes updates land on their own and
 # switched-off skills stay off, the same as the Claude edition. The command never changes between
 # releases, only the script it runs does, so Codex's one-time approval of the hook keeps holding.
-# Any hook of the client's own in that file is kept; only our entry is replaced.
+# Any hook of the client's own in that file is kept; only our entries are replaced. Since 0.23.0 it
+# also registers the per-message reminder and the backup (Stop, SessionEnd), as on Claude.
 if ! [ -f "$TOOLKIT/scripts/codex-session-start.mjs" ]; then
   echo "note: this edition has no startup check yet, so nothing was registered with Codex" >&2
 elif command -v node >/dev/null 2>&1; then
@@ -272,6 +273,21 @@ j.hooks.SessionStart.push({
   matcher: "startup|resume|clear|compact",
   hooks: [{ type: "command", command: cmd, commandWindows: cmd, timeout: 90, statusMessage: "ShadowDesk: checking for updates" }],
 });
+// 0.23.0: the same per-message and backup hooks a Claude client has. Each is its own entry, so the
+// startup entry above stays byte-identical and keeps the trust it already has. Codex skips a new
+// entry until the client trusts it in /hooks; the startup check keeps working meanwhile.
+const dir = require("path").dirname(script);
+const node = (f, args) => `node "${dir}/${f}" ${args}`;
+for (const [event, file, args, extra] of [
+  ["UserPromptSubmit", "turn-reminder.mjs", "--codex", { timeout: 5 }],
+  ["Stop", "backup.mjs", "save --codex", { timeout: 45, statusMessage: "ShadowDesk: backing up" }],
+  ["SessionEnd", "backup.mjs", "save --final --codex", { timeout: 3 }],
+]) {
+  const mine = (g) => Array.isArray(g && g.hooks) && g.hooks.some((h) => String(h && h.command || "").endsWith(`${file}" ${args}`));
+  const c = node(file, args);
+  j.hooks[event] = (Array.isArray(j.hooks[event]) ? j.hooks[event] : []).filter((g) => !mine(g));
+  j.hooks[event].push({ hooks: [{ type: "command", command: c, commandWindows: c, ...extra }] });
+}
 const after = JSON.stringify(j, null, 2) + "\n";
 // Unchanged means untouched: Codex's one-time trust of the hook is keyed on this file.
 if (after !== before) fs.writeFileSync(file, after);
