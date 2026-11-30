@@ -52,10 +52,10 @@ If neither is present: **stop.** `AskUserQuestion`:
 
 No API key: the connector is authorized through claude.ai OAuth. Work in two passes: **list** sent mail cheaply, then **read** emails one at a time until you have about 40 usable ones (read at most 60). Each read is one tool call, so don't read hundreds.
 
-**First, learn the user's own addresses:** the sender on their sent messages (Gmail: the `sender` of any message labeled `SENT`; Outlook: the `sender` on any Sent Items hit, or `get_me` if that tool exists). Include `+tag` variants of the same address (`pat+orders@…` is still Pat).
+**First, learn the user's own addresses:** the sender on their sent messages (Gmail: the `sender` of any message labeled `SENT`; Outlook: the `sender` on any Sent Items hit, or `get_me` if that tool exists). Include `+tag` variants of the same address (`pat+orders@…` is still Pat) and any other address the user has told you is theirs.
 
 **Gmail.**
-- **List:** search threads with `in:sent` plus a date window, `pageSize` 50. The real connector usually returns no next-page token, so walk back in windows instead of paging: `in:sent newer_than:3m`, then `in:sent older_than:3m newer_than:6m`, then `older_than:6m newer_than:9m`, then `older_than:9m newer_than:1y`, until you've listed about 150 threads. If a response does include `nextPageToken`, pass it as `pageToken`. An empty `{}` reply means no matches, not an error.
+- **List:** search threads with `in:sent` plus a date window, `pageSize` 50. The real connector usually returns no next-page token, so walk back in windows instead of paging: `in:sent newer_than:3m`, then `in:sent older_than:3m newer_than:6m`, then `older_than:6m newer_than:9m`, then `older_than:9m newer_than:1y`, until you've listed about 150 threads. If a response does include `nextPageToken`, pass it as `pageToken`. If a window comes back with exactly 50 and no token, it was cut off: split that window into 1-month windows (`older_than:6m newer_than:7m` and so on). An empty `{}` reply means no matches, not an error.
 - **The list is thin.** A thread in the list shows at most 5 of its messages, often without dates or snippets, and its message count can be wrong. Judge it by subject and recipients only, and expect some reads to turn up nothing usable.
 - **Read:** `get_thread` with `messageFormat: "PLAIN_TEXT"` (the default; never `FULL_CONTENT`). Use only messages whose `labelIds` include `SENT`, and only their `plaintextBody` (a message with no `plaintextBody` was an attachment-only send: skip it). One thread can hold several of the user's messages; each counts on its own.
 - **`SENT` means it left their account, not that they typed it.** Automations, apps and Gmail itself send from their address too. Step 3's skip list catches those.
@@ -68,7 +68,7 @@ No API key: the connector is authorized through claude.ai OAuth. Work in two pas
 
 **Other mail apps** (tool names differ): do the same thing. List the Sent folder for the last 12 months, newest first, then open individual emails.
 
-**Fewer than 30 listed?** Widen once to 24 months (Gmail: keep adding 3-month windows back to `older_than:21m newer_than:2y`; Outlook: `afterDateTime` 24 months back, skipping hits you already listed).
+**Fewer than 30 usable after reading?** Widen once to 24 months and keep reading, within the 60-read cap (Gmail: keep adding 3-month windows back to `older_than:21m newer_than:2y`; Outlook: `afterDateTime` 24 months back, skipping hits you already listed).
 
 **Pick what to read.** Spread the picks across different people (no more than 3 with the same person in **To**; cc's don't count), and favor customers, clients and vendors over the user's own colleagues. Mix replies (`Re:`) and fresh emails. **Skip these** from the list when the subject or summary shows it, or after reading when it doesn't:
 
@@ -80,6 +80,7 @@ No API key: the connector is authorized through claude.ai OAuth. Work in two pas
 - bulk sends to more than 10 recipients (newsletters, announcements)
 - machine-written mail sent from their account: error alerts, run reports, test sends, signup or sale notifications, and anything with no greeting or sign-off that reads like a system report
 - anything signed by someone else (an assistant or a colleague writing from their address)
+- pasted documents rather than messages: a prompt, spec, report or long instructions with no greeting or sign-off
 - a draft written for a colleague to send ("can you send this to…" followed by a full email): it isn't how the user writes to that person
 - copies: if the same body went out more than once (only the name changed), keep one. Emails on the same topic with different details (another job, price or day) are different emails: keep them
 
