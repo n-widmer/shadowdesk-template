@@ -546,7 +546,7 @@ Then `AskUserQuestion`:
 
 - **Re-running /day-one.** One-shot per client. Re-invocation behavior is undefined in v1.0.
 - **Connector setup.** Connectors are lazy-loaded by `/shadowdesk:skill-builder` § Connector gap when a skill needs them. /day-one ends with no connectors active.
-- **Voice profile capture.** That's `/capture-voice`'s job (first opt-in update per the "Getting updates" pattern). /day-one does not create `voice-profile.md`.
+- **Voice profile capture.** That's `/capture-voice`, a stand-alone feature the client starts any time by saying "capture my voice". /day-one does not create `voice-profile.md`.
 - **Autonomous client self-onboarding.** v1.0 assumes a guided session. Autonomous mode is v1.1 backlog.
 - **Connector setup walkthrough.** CONNECTIONS.md § "Recommended for solo experts" is visible to anyone who reads the file, but /day-one doesn't proactively walk through it.
 

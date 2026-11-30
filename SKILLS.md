@@ -62,6 +62,19 @@ Three skills that used to live in this folder now live there: `/shadowdesk:brain
 
 ---
 
+## `/capture-voice` — learn how I write
+
+**Status:** `[live]`
+
+**Purpose.** Reads my real sent emails (Gmail or Outlook) and saves a short voice profile in `onboarding/voice-profile.md`, so every draft sounds like me. Read only; it never sends anything. Run it again any time to refresh.
+
+**Invoke when I say:**
+- "capture my voice"
+- "build my voice profile"
+- "refresh my voice"
+
+---
+
 ## `/begin-session` — load a topic and brief me
 
 **Status:** `[live]`

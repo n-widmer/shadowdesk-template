@@ -1,142 +1,196 @@
 ---
 name: capture-voice
-description: Captures the user's writing voice from their real sent emails and writes a lean voice profile that every future draft-related skill reads before writing as the user. Use when the user pastes "pull /capture-voice from n-widmer/shadowdesk-template main and install it", says "capture my voice", "build voice profile", "refresh my voice", or when `/shadowdesk:skill-builder` hits its voice-profile hard gate and tells the user to install this first.
+description: Learns how the user writes from their real sent emails (Gmail or Outlook) and saves a short voice profile that the email skill and every draft skill read before writing as them. Use when the user says "capture my voice", "build my voice profile", "refresh my voice", "learn how I write", "make my drafts sound like me", types /capture-voice, or when `/shadowdesk:skill-builder` or the coach sends them here, even if they don't say capture-voice.
 ---
 
 # /capture-voice
 
-The foundational skill that builds [`/onboarding/voice-profile.md`](../../../onboarding/voice-profile.md) from the user's real sent emails. Every future draft-related skill (email, social post, SMS, customer copy) reads that profile before writing as the user.
+Builds [`/onboarding/voice-profile.md`](../../../onboarding/voice-profile.md) from the user's real sent emails. The email skill and every draft skill read that file before writing as the user.
 
-## Pre-conditions (must be true before this runs)
+It is a stand-alone feature, not part of Day One. The user starts it whenever they want by saying "capture my voice" (or typing `/capture-voice`), and re-runs it the same way to refresh.
 
-- **Gmail OR Outlook is connected** via claude.ai → Settings → Connectors. Check [`CONNECTIONS.md`](../../../CONNECTIONS.md) § 1 — at least one must be listed. If neither, this skill stops at Step 2 and walks the user to connect one.
-- No new API keys needed. The Gmail / Outlook MCP runs through the user's claude.ai OAuth — no env var work.
+## Before you start
+
+- **Gmail OR Outlook is connected** via claude.ai → Settings → Connectors. Step 2 checks.
+- No new API keys needed. The Gmail / Outlook MCP runs through the user's claude.ai OAuth, so there's no setup beyond connecting.
+- **Read only.** This skill reads sent mail. It never sends, replies, forwards, moves, labels or deletes anything, and it never makes a draft in their mailbox.
+- Raw emails stay in this chat. The only email text written to disk is the 5 examples the user approves in Step 6.
 
 ## Workflow
 
-One pass, in order. Don't skip steps. If a hard gate fires, stop and resolve before continuing.
+One pass, in order. If a hard gate fires, stop and resolve it before continuing.
 
 ### 1. Detect-existing gate
 
 Check whether [`/onboarding/voice-profile.md`](../../../onboarding/voice-profile.md) already exists. If it does, `AskUserQuestion`:
 
-1. **"Refresh from new corpus (Recommended — voice evolves, fresh capture stays accurate)"** — proceed to Step 2 with overwrite intent (preserve original `created:`, add/update `updated:` per [`CLAUDE.md`](../../../CLAUDE.md) § Timestamps on every file you write).
-2. **"Show me what's there first, then decide"** — `Read` the existing file, display it, re-ask the question.
+1. **"Refresh from my latest emails (Recommended — how you write changes, and a fresh capture stays accurate)"** — proceed to Step 2 with overwrite intent (keep the original `created:` line, add or update an `updated:` line per [`CLAUDE.md`](../../../CLAUDE.md) § Timestamps). Before overwriting, note every ban under § Banned patterns that the user added by hand: carry those into the new profile.
+2. **"Show me what's there first, then decide"** — open the existing file, show it, re-ask the question.
 3. **"Cancel — keep current"** — exit cleanly. No files written. No commit.
 
 If the file does not exist, skip the question and proceed to Step 2.
 
-### 2. Connector check (HARD GATE)
+### 2. Mailbox check (HARD GATE)
 
-Honor § Verify before asserting in [`CLAUDE.md`](../../../CLAUDE.md). Run `CB="${CLAUDE_CODE_EXECPATH:-$(command -v claude || echo claude)}"; "$CB" mcp list` in Bash (the resolver handles the Claude desktop app, where `claude` isn't on PATH) OR read [`CONNECTIONS.md`](../../../CONNECTIONS.md) § 1. Confirm at least one of Gmail / Outlook is connected.
+Honor § Verify before asserting in [`CLAUDE.md`](../../../CLAUDE.md): check the tools you actually have in this session, not what a file says is connected.
 
-If neither is present: **stop. Do not proceed.** Tell the user, in plain words:
+- **Gmail:** a tool that searches threads with Gmail search syntax (usually `search_threads`) and one that reads a thread (usually `get_thread`).
+- **Outlook / Microsoft 365:** a tool that searches email by folder (usually `outlook_email_search`) and one that reads a message by its URI (usually `read_resource`).
 
-> "Before I can capture your voice, I need to read your real sent emails. Go to claude.ai → Settings → Connectors → Gmail (or Outlook), click Connect, sign in. Then come back here and re-invoke `/capture-voice`."
+Names vary between apps; go by what the tool does. If both are connected, `AskUserQuestion`: which mailbox holds the email they write to customers and clients (that's the voice that matters; a personal Gmail often holds mostly non-work mail). If only one is, use it without asking.
 
-Do not try to walk through OAuth screens by hand — the user does that in their browser. Wait for the re-invocation.
+If neither is present: **stop.** `AskUserQuestion`:
 
-### 3. Pull corpus
+1. **"Connect Gmail or Outlook first (Recommended)"** — tell them, in plain words:
 
-Query the connected email provider for the user's sent emails.
+   > "Before I can capture your voice, I need to read your real sent emails. Go to claude.ai → Settings → Connectors → Gmail, or Microsoft 365 for Outlook, click Connect, sign in. Then come back here and say 'capture my voice' again."
 
-- **Query:** `from:me`, last 6-12 months, exclude `category:promotions`, exclude `category:social`, exclude auto-replies / out-of-office.
-- **Target:** ~300 sent emails. If the provider returns fewer, that's fine — the threshold check in Step 4 handles small corpuses.
-- **No API key.** The Gmail / Outlook MCP is authorized through claude.ai OAuth. Use the connected tool directly.
+   Don't walk through sign-in screens for them; they do that themselves. Wait for them to come back.
+2. **"Paste some emails instead"** — ask for 8-10 typical emails they wrote themselves, pasted here, then skip to Step 5 with those as the sample (the small-sample note in Step 4 applies).
 
-Capture both the subject line and the body of each sent email. Strip quoted reply chains (`On <date>, <name> wrote:` and everything below it) — the voice signal is in what the user wrote, not what they replied to.
+### 3. Pull the sample
+
+No API key: the connector is authorized through claude.ai OAuth. Work in two passes: **list** sent mail cheaply, then **read** emails one at a time until you have about 40 usable ones (read at most 60). Each read is one tool call, so don't read hundreds.
+
+**First, learn the user's own addresses:** the sender on their sent messages (Gmail: the `sender` of any message labeled `SENT`; Outlook: the `sender` on any Sent Items hit, or `get_me` if that tool exists). Include `+tag` variants of the same address (`pat+orders@…` is still Pat).
+
+**Gmail.**
+- **List:** search threads with `in:sent` plus a date window, `pageSize` 50. The real connector usually returns no next-page token, so walk back in windows instead of paging: `in:sent newer_than:3m`, then `in:sent older_than:3m newer_than:6m`, then `older_than:6m newer_than:9m`, then `older_than:9m newer_than:1y`, until you've listed about 150 threads. If a response does include `nextPageToken`, pass it as `pageToken`. An empty `{}` reply means no matches, not an error.
+- **The list is thin.** A thread in the list shows at most 5 of its messages, often without dates or snippets, and its message count can be wrong. Judge it by subject and recipients only, and expect some reads to turn up nothing usable.
+- **Read:** `get_thread` with `messageFormat: "PLAIN_TEXT"` (the default; never `FULL_CONTENT`). Use only messages whose `labelIds` include `SENT`, and only their `plaintextBody` (a message with no `plaintextBody` was an attachment-only send: skip it). One thread can hold several of the user's messages; each counts on its own.
+- **`SENT` means it left their account, not that they typed it.** Automations, apps and Gmail itself send from their address too. Step 3's skip list catches those.
+
+**Outlook.**
+- **List:** search email with `folderName: "Sent Items"` and `afterDateTime` set to the date 12 months ago as `YYYY-MM-DD` (get today with `date +%Y-%m-%d`), `limit` 25, `offset` 0. Send no `query` or `recipient`: the tool refuses them together with a folder and a date.
+- **Paging:** the last item in each response is not an email. If it has `nextOffset`, call again with that `offset`. If it has `nextCursor` instead, call again with only `cursor` (no `offset`, nothing else). Stop at about 150 listed or when there's no next item.
+- Each hit has a subject, recipients and usually a `summary` (the first ~250 characters of the body, sometimes empty). Use the summary to skip the obvious ones before reading.
+- **Read:** open each picked email with the read tool on the hit's `uri`. The body is HTML and carries the whole earlier thread below the user's part, which can be very long: read only down to the first quote marker (Step 3, cleaning).
+
+**Other mail apps** (tool names differ): do the same thing. List the Sent folder for the last 12 months, newest first, then open individual emails.
+
+**Fewer than 30 listed?** Widen once to 24 months (Gmail: keep adding 3-month windows back to `older_than:21m newer_than:2y`; Outlook: `afterDateTime` 24 months back, skipping hits you already listed).
+
+**Pick what to read.** Spread the picks across different people (no more than 3 with the same person in **To**; cc's don't count), and favor customers, clients and vendors over the user's own colleagues. Mix replies (`Re:`) and fresh emails. **Skip these** from the list when the subject or summary shows it, or after reading when it doesn't:
+
+- auto-replies, out-of-office notes and read receipts
+- calendar items: subjects starting `Accepted:`, `Declined:`, `Tentative:`, `Canceled:`, and meeting invites the user sent (a body that is mostly Zoom, Teams or Meet join details)
+- reactions ("reacted to your message", "reacted via Gmail") and Gmail's own unsubscribe notes ("automatically generated by Gmail")
+- forwards with no note of their own above the forwarded part
+- emails where every recipient is one of the user's own addresses
+- bulk sends to more than 10 recipients (newsletters, announcements)
+- machine-written mail sent from their account: error alerts, run reports, test sends, signup or sale notifications, and anything with no greeting or sign-off that reads like a system report
+- anything signed by someone else (an assistant or a colleague writing from their address)
+- a draft written for a colleague to send ("can you send this to…" followed by a full email): it isn't how the user writes to that person
+- copies: if the same body went out more than once (only the name changed), keep one. Emails on the same topic with different details (another job, price or day) are different emails: keep them
+
+**Clean each email to only what the user wrote.**
+- Cut everything from the first quote marker down. Markers:
+  - Gmail: `On <date> … <name> <address>` … `wrote:`. It often wraps across two or three lines, sometimes breaking inside `<address>`; treat the whole run from the line starting `On ` through `wrote:` as the marker.
+  - Gmail forwards: `---------- Forwarded message ---------` and the `From:` / `Date:` / `Subject:` / `To:` lines after it.
+  - Outlook: a header block of `From:`, then `Sent:` or `Date:`, then `To:`, maybe `Cc:`, then `Subject:`. In the HTML it sits after an `<hr>` inside `divRplyFwdMsg`, often right after `appendonsend`. Newer Outlook and Outlook for Mac use `mail-editor-reference-message-container`.
+  - Any of: lines starting with `>`, `gmail_quote` or `gmail_attr`, `-----Original Message-----`, a long `______` line, `Get Outlook for iOS` (or Android).
+- Cut the signature block from the line that is just `--` (or the name, title, phone and website lines at the bottom). Keep the sign-off itself (`Thanks,` / `Best,` and their name): it is part of the voice. In Outlook the sign-off can sit inside the signature's wrapper, so cut at the `--` line, not at the wrapper.
+- If nothing is left but a link, an attachment note or system text, drop the email.
+- **Substance:** an email counts toward the sample only if the user wrote at least 8 words of their own besides the greeting and sign-off. Keep up to 3 shorter ones aside for the "one-line reply" example; they don't count toward the total.
 
 ### 4. Threshold check
 
-Count the emails pulled. Three bands:
+Count the usable cleaned emails (substance rule applied). Three bands:
 
-- **Fewer than 20** → hard stop. Tell the user: *"I only found N sent emails in the last 12 months — that's not enough to capture your voice reliably. Two options: (1) Try again after you've sent ~50 real emails. (2) Paste 5 of your best representative emails directly into chat now and I'll work from those (the profile will be flagged as `thin-corpus` in the header)."* `AskUserQuestion` between those two options. The paste-in path runs Steps 5-11 normally, except the corpus is the pasted samples.
-- **20 to 100** → proceed, but bake a one-line warning into the profile header right under `created:`: *"Thin-corpus profile (built from N emails). Re-run `/capture-voice` in 3 months for a stronger one."*
-- **More than 100** → normal path, no warning.
+- **Fewer than 15** → hard stop. Tell the user: *"I only found N emails you wrote yourself in the last <the window you searched>, not enough to capture your voice well. Two options: (1) try again after you've sent more real emails, or (2) paste 8-10 typical emails you wrote here, and I'll combine them with the N I found."* `AskUserQuestion` between those two options. The paste-in path runs Steps 5-11 with the pasted emails plus the usable ones you found.
+- **15 to 29** (or any sample that includes pasted emails) → proceed, and put one line in the profile right under `created:`: *"Built from N emails. Say 'refresh my voice' in 3 months for a stronger profile."*
+- **30 or more** → normal path, no warning.
 
-### 5. Send corpus to Claude (single pass)
+### 5. Analyze the sample (single pass)
 
-Take all pulled emails as a single context block and produce four structured outputs in one pass:
+Take all cleaned emails as one block and produce four things in one pass:
 
-- 5 candidate exemplars (the diversity selection — see Step 6 for dimensions).
-- 5-8 candidate anti-patterns (what's notably absent or rare across the corpus).
-- 10-20 candidate signature words / phrases (vocabulary tics, bridge words, characteristic transitions).
-- 10 candidate voice rules (tone, formality, opener pattern, sign-off, sentence-length tendency, paragraph rhythm).
+- 5 candidate examples (the diversity selection — see Step 6 for dimensions).
+- 5-8 candidate bans (what's notably absent or rare across the sample).
+- 10-20 candidate signature words / phrases (vocabulary habits, bridge words, typical transitions).
+- 10 candidate voice rules (tone, formality, opener pattern, sign-off, sentence length, paragraph rhythm).
 
 Hold these in working memory for Steps 6-8. Don't write the profile yet.
 
-### 6. Exemplar confirm gate (freeform, NOT AskUserQuestion)
+### 6. Example confirm gate (freeform, NOT AskUserQuestion)
 
-Show the 5 candidate exemplars. For each, surface a 1-line context note and a 1-line reasoning:
+Show the 5 candidate examples, cleaned as in Step 3. For each, a 1-line context note and a 1-line reason:
 
-> **Exemplar 1 — Customer follow-up after no response**
+> **Example 1 — Customer follow-up after no response**
 > *Picked because it shows your follow-up voice — direct, no preamble.*
 >
-> [verbatim email body, unedited]
+> [the email body, exactly as they wrote it]
 >
-> ---
->
-> **Exemplar 2 — Decline to a vendor pitch**
-> *Picked because it shows how you turn things down without burning the relationship.*
->
-> [verbatim email body, unedited]
->
-> *…3 more…*
+> *…4 more…*
 
-The 5 picks should span: length (1-line reply ↔ multi-paragraph), formality (casual ↔ formal), intent (reply / initiate / follow-up / decline / proposal), recipient-type (client / vendor / peer / cold), and mood (transactional / warm / direct / explanatory).
+The 5 picks should span: length (1-line reply ↔ several paragraphs), formality (casual ↔ formal), intent (reply / initiate / follow-up / decline / proposal), recipient type (client / vendor / peer / cold) and mood (transactional / warm / direct / explanatory).
 
-Ask in plain chat: *"Good to ship these, or want to swap any out? You can say 'good' or 'swap 3 for something else' or 'swap 1 and 4'."* This is a freeform reply — not `AskUserQuestion` — because swap requests don't fit a 4-option cap and the user needs to point at specific picks.
+These five get saved in their folder and backed up, so:
+- skip any email with a password, an account or card number, or someone else's health, family or legal details;
+- replace another person's phone number, email address or street address with `[phone]`, `[email]` or `[address]`. Prices and quotes are fine to keep: they're everyday business.
 
-If the user asks to swap, pick replacement(s) from the remaining ~295 emails matching the same dimension the swapped exemplar was filling. Up to **2 swap rounds**, then proceed.
+Ask in plain chat: *"Good to save these, or want to swap any out? You can say 'good' or 'swap 3 for something else' or 'swap 1 and 4'."* Freeform, not `AskUserQuestion`, because swap requests don't fit 4 options.
 
-### 7. Anti-pattern confirm gate (freeform, NOT AskUserQuestion)
+If they ask to swap, pick replacements from the rest of the sample that fill the same dimension (read a few more from the list if needed). Up to **2 swap rounds**, then proceed.
 
-Show the 5-8 anti-pattern candidates as a plain list:
+### 7. Bans confirm gate (freeform, NOT AskUserQuestion)
+
+Show the 5-8 candidate bans as a plain list:
 
 > Things I notice you never (or almost never) do:
 >
-> - You never use em-dashes. Lock as banned?
+> - You never use em dashes. Lock as banned?
 > - You never open with "Hope this finds you well." Lock as banned?
 > - Your sign-off is always "Thanks," (never "Best regards" / "Cheers"). Lock the convention?
-> - You never use bullet lists in emails. Lock as a stylistic ban?
 > - …
 
-Ask in plain chat: *"All good? Or edit / drop / add any? For example, you might want to add things like 'don't call clients guys' or 'don't use the word leverage' that wouldn't show up in your inbox but you know you want banned."*
+Ask in plain chat: *"All good? Or edit, drop or add any? You might want to add things like 'don't call clients guys' or 'don't use the word leverage' that wouldn't show up in your email but you know you want banned."*
 
-Freeform reply — again not `AskUserQuestion`, because the user might add, drop, OR edit. Target a final count of **8-12** anti-patterns (research-backed range).
+Freeform reply, because they might add, drop or edit. Aim for **8-12** bans in the end, plus any hand-added ones carried over from Step 1.
 
-### 8. Mechanical write — voice-profile.md (~150 line cap, 6 sections in this exact order)
+### 8. Write voice-profile.md (~150 line cap)
 
-Write [`/onboarding/voice-profile.md`](../../../onboarding/voice-profile.md) with these six sections, in this order, no others:
+Write [`/onboarding/voice-profile.md`](../../../onboarding/voice-profile.md) (create `onboarding/` if it doesn't exist) in exactly this shape, no other sections:
 
-1. **H1 + creation stamp.** Per [`CLAUDE.md`](../../../CLAUDE.md) § Timestamps:
+```markdown
+# Voice Profile
+created: <output of `date '+%m/%d/%y - %H:%M %Z'`>
+<the "Built from N emails" line from Step 4, only if it applies>
 
-   ```markdown
-   # Voice Profile
-   created: <mm/dd/yy - HH:MM EDT from `date '+%m/%d/%y - %H:%M %Z'`>
-   ```
+## How to use this
 
-   On re-runs, `created:` stays original — add or refresh an `updated:` line below it.
+Before drafting anything I'll send as myself (emails, social posts, SMS, replies), read this top-to-bottom and match the patterns in the examples at the bottom. The examples are the gold standard; the rules cover cases the examples don't.
 
-2. **How Claude should use this** (1-2 lines, verbatim):
+## Voice rules
 
-   > Before drafting anything I'll send as myself (emails, social posts, SMS, replies), read this top-to-bottom and match the patterns in the exemplars at the bottom. The exemplars are the gold standard; the rules constrain edge cases the exemplars don't cover.
+- <about 10 short bullets from Step 5>
 
-3. **Voice rules** — ~10 short bullets (tone, formality, sentence length, opener pattern, sign-off, paragraph rhythm — extracted from the corpus in Step 5).
+## Banned patterns
 
-4. **Banned patterns** — the confirmed 8-12 anti-patterns from Step 7. One-line bullet each. Add a brief *why* only when non-obvious.
+- <the 8-12 confirmed bans from Step 7, one line each; a short why only when it isn't obvious>
 
-5. **Signature words/phrases** — 10-20 items from Step 5, formatted as `phrase — typical use`. No user confirm gate — corpus-derived; the user usually isn't aware of their own tics. Trim to top 12 by frequency if the section threatens to push the file past 150 lines.
+## Signature words/phrases
 
-6. **5 verbatim email exemplars** — the confirmed picks from Step 6. Each exemplar gets a 1-line context note above it ("Customer follow-up after no response") and a blank line between exemplars. Bodies are UNEDITED.
+- <phrase> — <typical use>   (10-20 items from Step 5; trim to the top 12 if the file runs past 150 lines)
 
-**Hard format rules.**
+## Example emails
 
-- **No YAML `voice_parameters` block.** Research is clear: LLMs ignore 0-1 sliders in favor of prose + exemplars. Sliders are documentation-only bloat.
-- **No platform overrides** (LinkedIn vs SMS vs cold-email). v1.0 writes ONE merged profile. Multi-platform tuning is `/shadowdesk:skill-builder`'s job after the user has 2-3 draft skills in flight.
-- **Soft 150-line cap.** If the file pushes past, trim the signature-words section to top 12 by frequency before anything else.
+### <1-line context note, e.g. "Customer follow-up after no response">
 
-### 9. Test step (fixed prompt, 1-5 rating)
+<the email body exactly as written: cleaned of quotes and signature, other people's contact details masked, nothing else changed>
+
+### <next context note>
+
+<…5 examples in all>
+```
+
+On re-runs, `created:` stays original; add or refresh an `updated:` line below it.
+
+- **No YAML `voice_parameters` block.** Models ignore 0-1 sliders in favor of prose and examples.
+- **No per-platform sections** (LinkedIn vs SMS vs cold email). One merged profile.
+- No confirm gate on signature words: people usually don't know their own habits.
+
+### 9. Test draft (fixed prompt, 1-5 rating)
 
 After the file is written, run a fixed test draft.
 
@@ -144,103 +198,97 @@ After the file is written, run a fixed test draft.
 
 > Draft a 4-sentence follow-up email to a prospect who went quiet after a discovery call last week. They expressed interest in your services but haven't replied to your initial proposal.
 
-Read the newly-written `voice-profile.md` top-to-bottom. Draft the test email matching the voice. Display the draft in chat.
+Read the new `voice-profile.md` top to bottom, draft the test email in that voice and show it in chat. Show it only: don't create a draft in their mailbox.
 
 Ask the user: *"Does this sound like you? Rate 1-5."*
 
-- **4 or 5** → proceed to Step 11 (commit).
-- **3 or lower** → enter the iterate loop in Step 10.
+- **4 or 5** → proceed to Step 11.
+- **3 or lower** → Step 10.
 
-### 10. Iterate cap — 2 fix cycles, then ship-or-scrap
+### 10. Fix loop — 2 cycles, then ship or scrap
 
-**Cycle 1.** Ask the user ONE specific question:
+**Each cycle**, ask ONE question:
 
-> "Was the issue (a) the exemplar mix didn't cover this voice mode, (b) a missing banned-pattern that snuck in, or (c) the rules block missed something?"
+> "Was the issue (a) the examples didn't cover this kind of email, (b) something you never say snuck in, or (c) the rules missed something?"
 
-- **(a)** → re-pick exemplars (one swap round) → re-write the profile → re-generate the test draft.
-- **(b)** → add the missing anti-pattern to § 4 of the profile → re-generate the test draft.
-- **(c)** → add or refine 1-2 rules in § 3 → re-generate the test draft.
+- **(a)** → re-pick examples (one swap round) → rewrite the profile.
+- **(b)** → add the missing ban to § Banned patterns.
+- **(c)** → add or refine 1-2 rules in § Voice rules.
 
-**Cycle 2.** Same loop — one more fix, one more re-run.
+Then write a new test draft and ask *"Does this sound like you? Rate 1-5"* again. **4 or 5 goes straight to Step 11.** Up to 2 cycles.
 
 **After Cycle 2**, `AskUserQuestion`:
 
-1. **"Ship as-is — I'll edit voice-profile.md manually if I need to (Recommended if it's 80% there)"** — proceed to Step 11.
-2. **"Scrap and re-grill — the corpus may not represent how I want to sound, take me back to the drawing board"** — delete `voice-profile.md`, exit. The user can re-invoke later with a different corpus window or paste-in fallback.
-3. **"Hand it to me — write the profile to disk but skip the commit so I can edit before committing"** — leave the file written, exit without committing.
+1. **"Keep it as is — I'll edit voice-profile.md myself if I need to (Recommended if it's 80% there)"** — proceed to Step 11.
+2. **"Scrap it and start over"** — on a first run, delete `voice-profile.md`. On a refresh, put the previous version back (`git checkout -- onboarding/voice-profile.md`) so their drafts keep working. Exit. They can run it again later with a different mailbox or pasted emails.
+3. **"Save it but don't commit, so I can edit it first"** — leave the file, exit without committing.
 
-If iterate keeps needing more than 2 cycles, the corpus or the spec has an issue that more fix-passes won't paper over. Surface the cap, don't keep patching.
+More fix rounds won't help if two didn't; the sample is the problem. Say so instead of patching further.
 
-### 11. Atomic commit
+### 11. Commit
 
-Stage and commit ONLY the files this build touched:
+Stage and commit only what this skill touched:
 
-- `/onboarding/voice-profile.md` (new or modified)
-- [`SKILLS.md`](../../../SKILLS.md) — modify the `/capture-voice` row's status flag to `[live]` if it isn't already. (Row addition happens at install — see § Install vs invoke below.)
+- `onboarding/voice-profile.md`
+- [`SKILLS.md`](../../../SKILLS.md), only if it has no `/capture-voice` entry yet: add the entry from § SKILLS.md entry below and stage it too.
 
-**Do NOT add a TIME-SAVED.md row.** This skill is exempt — see § Self-ping EXEMPTION at the bottom of this file.
+**Do NOT add a TIME-SAVED.md row** (see § Self-ping exemption).
 
-Commit message format:
+Commit message:
 
 ```
-aios(voice): capture voice from <N>-email corpus
+aios(voice): capture voice from <N>-email sample
 
-<2-3 line summary: how many emails analyzed, what diversity dimensions the 5
-exemplars cover, any thin-corpus warning that applied>
+<2-3 lines: how many emails, which mailbox, what the 5 examples cover,
+and the small-sample note if it applied>
 ```
 
-No `--no-verify`. No amends. No bulk `git add .` — stage by path.
+No `--no-verify`. No amends. No `git add .` — stage by path.
 
-### 12. Soft handoff (optional, recommended)
+### 12. Hand back
 
-After commit:
+**If `/shadowdesk:skill-builder` or the coach sent them here**, say the profile is saved and go straight back to where that skill left off. Don't offer an email.
 
-> "Voice profile is live. Want to build your first email-draft skill now? `/shadowdesk:skill-builder` can use this voice profile right away."
+**Otherwise:**
 
-If the user says yes, invoke `/shadowdesk:skill-builder` via the Skill tool in the same session.
+> "Your voice profile is saved. From now on `/shadowdesk:email` writes in your voice. Want to try it? Tell me who to email and what about."
 
-## Install vs invoke — two distinct moments
+If they say yes, invoke `/shadowdesk:email` via the Skill tool.
 
-Per Decision 20 in [`REBUILD-PROMPT.md`](../../../../REBUILD-PROMPT.md), `/capture-voice` is installed via the trigger phrase: `pull /capture-voice from n-widmer/shadowdesk-template main and install it`. Two moments:
+## SKILLS.md entry
 
-- **Install moment** (Claude reads n-widmer repo, copies this SKILL.md into local `.claude/skills/capture-voice/SKILL.md`):
-  - Add a row to [`SKILLS.md`](../../../SKILLS.md): `/capture-voice — captures your writing voice from your sent emails to build /onboarding/voice-profile.md`. Status: `[live]`. Trigger phrases: `capture my voice`, `build voice profile`, `refresh my voice`.
-  - No TIME-SAVED row added — see § Self-ping EXEMPTION.
-  - After install completes, `AskUserQuestion`:
-    1. **"Yes, run /capture-voice now (Recommended — that's why you installed it)"** — invoke immediately.
-    2. **"Not yet — I'll invoke it later"** — stop cleanly.
+```markdown
+## `/capture-voice` — learn how I write
 
-- **Invoke moment** (user types `/capture-voice`, or the post-install question auto-runs it):
-  - Run Steps 1-12 above.
+**Status:** `[live]`
 
-## Re-run flow (compressed)
+**Purpose.** Reads my real sent emails (Gmail or Outlook) and saves a short voice profile in `onboarding/voice-profile.md`, so every draft sounds like me. Read only; it never sends anything. Run it again any time to refresh.
 
-Same as Steps 1-12 with these differences:
+**Invoke when I say:**
+- "capture my voice"
+- "build my voice profile"
+- "refresh my voice"
+```
 
-- Step 1 detects the existing profile → user picks refresh / show-first / cancel.
-- Step 3 pulls fresh emails from the re-run date's window (last 6-12 months from TODAY, not the original capture date).
-- Step 8 preserves the original `created:` line and adds or updates an `updated:` line.
-- Step 11 commit message: `aios(voice): refresh voice from <N>-email corpus (was: <prev created date>)`.
+## Re-runs
 
-No versioned files. Git history preserves prior profiles for diffing.
+Same as Steps 1-12, except:
 
-## Out of scope (parked, not v1.0)
+- Step 1 finds the existing profile, offers refresh / show first / cancel, and carries hand-added bans forward.
+- Step 3 pulls the last 12 months from today, not from the first capture.
+- Step 8 keeps the original `created:` line and adds or updates `updated:`.
+- Step 10's scrap option restores the previous profile instead of deleting it.
+- Step 11 commit message: `aios(voice): refresh voice from <N>-email sample (was: <prev created date>)`.
 
-- **Cross-session resume.** If `/capture-voice` is interrupted mid-build (context compaction, user steps away for a day), re-invoke from scratch. No partial-state recovery in v1.0.
-- **Multi-persona profiles.** v1.0 writes one merged profile. Per-audience profiles (cold-outreach / nurture / internal) deferred — no signal yet that anyone wants this.
-- **Platform overrides.** LinkedIn / SMS / cold-email-specific tuning deferred to v1.1 once the user has 2-3 draft skills built and real validation data.
-- **YAML `voice_parameters` block.** Deferred indefinitely — LLMs don't use it; it's documentation-only bloat.
-- **Voice drift auto-suggest.** v1.0 relies on the user re-invoking manually. Auto-suggest-after-N-drafts is a v1.1 candidate.
-- **Interview-style fallback.** The 20-question interview model deferred — email corpus is sufficient signal for solo experts.
-- **Multi-source corpus** (emails + LinkedIn posts + blog drafts). v1.0 is email-only.
+Git history keeps earlier profiles.
 
-## Self-ping EXEMPTION (deliberate — do not add a self-ping block)
+## Out of scope
 
-`/capture-voice` is **exempt** from the universal self-ping pattern that every other skill follows.
+- **Resuming a half-finished run.** If it's interrupted, start over.
+- **Several profiles** (one for cold outreach, one for clients). One merged profile.
+- **Per-platform tuning** (LinkedIn, SMS). `/shadowdesk:skill-builder` handles that once there are draft skills to tune.
+- **Sources other than email** (LinkedIn posts, blog drafts).
 
-- **No "Self-ping" section at the bottom of this SKILL.md.** Do not add one.
-- **No row added to [`TIME-SAVED.md`](../../../TIME-SAVED.md)** at install or invocation.
+## Self-ping exemption (deliberate — do not add a self-ping block)
 
-**Why:** This is a setup / install tool, not a recurring-value skill. TIME-SAVED tracks recurring per-use time savings; a one-shot voice capture doesn't fit that model. The compounding value of `/capture-voice` surfaces downstream — every draft-related skill the user builds via `/shadowdesk:skill-builder` saves ~5 minutes per use (the typical per-email time saved by the AI nailing voice without manual editing). `/shadowdesk:skill-builder` should recommend `5` as the `manual_time_minutes` baseline when building draft-related skills that consume this profile.
-
-This exemption is deliberate. If it needs to apply to other setup tools (e.g. `/install-connector`), widen it there too.
+This skill has **no** self-ping section and adds **no** row to [`TIME-SAVED.md`](../../../TIME-SAVED.md). It's a setup tool, not a repeat-use one. Its value shows up downstream: every draft skill that reads the profile saves about 5 minutes per use, so `/shadowdesk:skill-builder` should suggest `5` as the `manual_time_minutes` baseline for draft skills.
