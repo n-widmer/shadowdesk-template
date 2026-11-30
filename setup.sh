@@ -5,6 +5,9 @@
 #   bash setup.sh <KEY_CODE>             same, and for Codex: convert the folder + install the toolkit
 #   bash setup.sh --agent codex|claude [<KEY_CODE>]    decide it yourself
 #
+# No code on the line? Codex reads it from .shadowdesk-code in this folder (day-one writes the bundle's
+# KEY_CODE there, so nobody types it) and deletes that file once the toolkit is installed.
+#
 # How it decides, first match wins:
 #   1. --agent
 #   2. the agent running this command. Codex sets CODEX_THREAD_ID in every command it runs; Claude Code
@@ -104,6 +107,10 @@ fi
 if [ -d .claude ] || [ -f CLAUDE.md ]; then
   bash codex/codex-setup.sh
 fi
+# Only code characters survive: drops a Windows line ending, a byte-order mark, or the UTF-16 a
+# PowerShell write can produce. A failed install leaves the file for the retry.
+CODEFILE=.shadowdesk-code
+[ -z "$CODE" ] && [ -f "$CODEFILE" ] && CODE="$(LC_ALL=C tr -dc 'A-Za-z0-9_-' < "$CODEFILE")"
 if [ -n "$CODE" ]; then
   bash codex/codex-switch.sh --here "$CODE"
 elif [ -f "$HOMEDIR/.shadowdesk/key" ]; then
@@ -111,5 +118,6 @@ elif [ -f "$HOMEDIR/.shadowdesk/key" ]; then
 else
   die "Codex needs your setup code to install the toolkit: bash setup.sh <KEY_CODE>"
 fi
+rm -f "$CODEFILE"
 echo "AGENT=codex"
 echo "NEXT=.agents/skills/day-one/SKILL.md"

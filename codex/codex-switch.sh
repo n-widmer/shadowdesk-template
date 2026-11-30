@@ -100,6 +100,9 @@ trap 'rm -rf "$TMP"; exit 1' INT TERM HUP
 # the only thing that can end a hung clone (a killed bash leaves git holding the pipes).
 export GIT_TERMINAL_PROMPT=0 GIT_ASKPASS= SSH_ASKPASS= GIT_HTTP_LOW_SPEED_LIMIT=1000 GIT_HTTP_LOW_SPEED_TIME=20
 GITERR="$TMP/git.err"
+# The clone runs quietly; say something first so a person at a terminal knows it is working. Only
+# at a terminal: the startup check reads this output and must stay clean.
+[ -t 1 ] && echo "Downloading your ShadowDesk toolkit, about a minute..."
 if [ -n "$LOCAL_MKT" ]; then
   # Test harness: a local copy of the private repo, no key exchange.
   git -c core.autocrlf=false -c core.eol=lf clone --quiet --depth 1 ${REF:+--branch=$REF} "$REPO_URL" "$TMP/mkt" \
@@ -109,7 +112,7 @@ else
   TOKEN="$(curl -fsSL --connect-timeout 10 --max-time 30 "$API?k=$CODE")" || {
     case $? in
       6|7|28|35) die "could not reach shadowdesk.ai. Check the internet connection, then try again." ;;
-      *) die "that code was not accepted. Ask Nick for a fresh one." ;;
+      *) die "that code was not accepted. If it was typed by hand, check it letter by letter (it mixes l, I and 1). Still failing: ask Nick for a fresh one." ;;
     esac
   }
   case "$TOKEN" in
@@ -242,6 +245,34 @@ Never create a `.claude/` folder here; Codex ignores it.
 EOF
 fi
 
+# STATUS / NEED / NEXT reaches Codex through two hooks, and Codex runs a hook only after the client
+# trusts it once in /hooks. Until then nothing asks for the three lines, so the rule also goes into
+# AGENTS.md, in the exact words the hooks use (turn-reminder.mjs is the one source). Its own guard:
+# added once per computer (the stamp), so a client who deletes it by hand never sees it come back,
+# and never on top of a rule they already have. Declined in $update: our block, and only ours,
+# comes back out. Nothing else in the file is touched.
+if [ "$SKILLS" != "$GLOBAL_SKILLS" ] && [ -f "$PROJECT/AGENTS.md" ] && [ -f "$TOOLKIT/scripts/turn-reminder.mjs" ] && command -v node >/dev/null 2>&1; then
+  node --input-type=module - "$(native "$PROJECT/AGENTS.md")" "$(native "$TOOLKIT/scripts/turn-reminder.mjs")" "$(native "$DATA")" <<'NODE' || echo "note: the STATUS / NEED / NEXT rule was not added to AGENTS.md; the hooks still send it once trusted" >&2
+import fs from "node:fs";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+const [file, script, data] = process.argv.slice(2);
+const { REMINDER, reminderFor } = await import(pathToFileURL(script).href);
+let cfg = {};
+try { cfg = JSON.parse(fs.readFileSync(path.join(data, "config.json"), "utf8")); } catch {}
+const text = fs.readFileSync(file, "utf8");
+const eol = text.includes("\r\n") ? "\r\n" : "\n";
+const block = `${eol}## Status, Need, Next${eol}${eol}${REMINDER}${eol}`;
+const stamp = path.join(data, ".agents-status-rule");
+if (!reminderFor(cfg)) {
+  if (text.includes(block)) fs.writeFileSync(file, text.replace(block, ""));
+} else if (!fs.existsSync(stamp) && !/status-need-next|Status, Need, Next/i.test(text)) {
+  fs.writeFileSync(file, text + (text.endsWith("\n") ? "" : eol) + block);
+  fs.writeFileSync(stamp, new Date().toISOString() + "\n");
+}
+NODE
+fi
+
 # Seed this client's config from the toolkit defaults, once. The Claude plugin does this at every
 # session start (seed-config.mjs); the Codex install never did, so skills that read config found
 # nothing. Only ever fills a MISSING file.
@@ -315,4 +346,4 @@ VERSION="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$T
 echo "OK: ${installed} ShadowDesk skills installed for Codex (v${VERSION:-unknown})"
 echo "    skills:  $SKILLS"
 echo "    update:  bash ~/.shadowdesk/codex-switch.sh   (no code needed, it is saved)"
-echo "    Start a new Codex chat, then type \$email or \$end-session to use one."
+echo "Next: start a new chat in this folder so ChatGPT sees your new skills."

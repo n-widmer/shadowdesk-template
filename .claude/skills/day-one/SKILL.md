@@ -10,9 +10,21 @@ The first-touch on-ramp inside this ShadowDesk OS. Four steps, identity paragrap
 > Guided session: this skill assumes Nick (or a future facilitator) is screen-sharing with the client on Zoom or in-person. See § Notes for whoever is guiding this session at the bottom.
 
 > **Running in OpenAI Codex (the ChatGPT app, or Codex in VS Code), not Claude Code?** This file is
-> the Claude version. From the top of the ShadowDesk folder (where `SKILLS.md` is), run
-> `bash setup.sh <KEY_CODE>` using the `KEY_CODE=` line from the bundle, then follow the file named on its last line (`NEXT=`) from the top instead of the rest
-> of this file. A line starting `STOP:` means stop and read it to the client.
+> the Claude version. Install first, from the top of the ShadowDesk folder (where `SKILLS.md` is):
+>
+> 1. Write the bundle's `KEY_CODE=` value, just the code on one line, to a file named `.shadowdesk-code`
+>    in that folder. Never show the code to the client or ask them to type it. `setup.sh` reads the
+>    file and deletes it once the toolkit is installed.
+> 2. **Mac:** run `bash setup.sh --agent codex` yourself.
+>    **Windows** (your commands run in PowerShell): don't try to start Git Bash, the app blocks it.
+>    Tell the client "this one step runs in a Git Bash window", then give them this one line, with the
+>    folder's real path in forward slashes: `cd "C:/Users/<name>/<folder>" && bash setup.sh --agent codex`.
+>    They paste it with **Shift+Insert** (or right-click, Paste; Ctrl+V doesn't work there) and press
+>    Enter. No Git Bash window open? Start menu, type Git Bash, open it.
+> 3. It must print a line starting `OK:`. A line starting `STOP:` means stop and read it to the client.
+>    On Windows, check for yourself in PowerShell: `.agents/skills/day-one/SKILL.md` exists and
+>    `.shadowdesk-code` is gone.
+> 4. Then follow `.agents/skills/day-one/SKILL.md` from the top instead of the rest of this file.
 
 ## Before you start, silent OS + shell detect
 
@@ -43,7 +55,7 @@ Use `"$CLAUDE_BIN"` for every `plugin` command in this skill. Re-derive it in an
 
 Say it plainly, no jargon: *"One quick setup thing before we start. Your computer's using its built-in command line, but your ShadowDesk OS needs a slightly different one that comes free with Git. Let me get that sorted, then we're off."*
 
-1. **Make sure Git is installed** (it brings Git Bash with it). In the VS Code terminal: `winget install --id Git.Git -e --source winget` (winget ships with Win10 1809+/Win11).
+1. **Make sure Git is installed** (it brings Git Bash with it). In the VS Code terminal: `winget install --id Git.Git -e --source winget` (winget ships with Win10 1809+/Win11). Windows will ask "Do you want to allow this app to make changes?" If nothing moves for 20 seconds, click the flashing shield in the taskbar and choose Yes.
 2. **Close and reopen VS Code completely** (desktop app: fully quit the Claude app and reopen it). This is what lets your AI pick up Git Bash. Nine times out of ten this alone fixes it.
 3. **Re-run `uname`.** If it now says `MINGW...`/`MSYS...`, you're set, continue with onboarding.
 4. **If it STILL isn't on Git Bash** (rare): point Claude Code at Git Bash directly. Set the Windows environment variable `CLAUDE_CODE_GIT_BASH_PATH` to the full path of `bash.exe` (typically `C:\Program Files\Git\bin\bash.exe`), then reopen VS Code (or the Claude app). To the user: *"I'm just telling your AI exactly where to find the right command line. One-time thing."*
@@ -55,7 +67,7 @@ The plain-English "what even is Git Bash" explainer for the user lives in [`/ref
 Still before saying anything, run `node --version` in Bash:
 
 - **You get a version (e.g. `v20.x`)** → good, proceed silently.
-- **It errors or says "command not found"** → Node isn't installed. A few skills and the update channel run on it, so fix it now in plain language: *"One small engine your ShadowDesk OS runs on isn't installed yet. Let me point you at the 30-second install."* Mac: download the **LTS** installer from [nodejs.org](https://nodejs.org) and double-click it. Windows (Git Bash): `winget install --id OpenJS.NodeJS.LTS -e --source winget`. Then close and reopen VS Code (desktop app: quit and reopen the Claude app), re-run `node --version`, and confirm a version before continuing.
+- **It errors or says "command not found"** → Node isn't installed. A few skills and the update channel run on it, so fix it now in plain language: *"One small engine your ShadowDesk OS runs on isn't installed yet. Let me point you at the 30-second install."* Mac: download the **LTS** installer from [nodejs.org](https://nodejs.org) and double-click it. Windows (Git Bash): `winget install --id OpenJS.NodeJS.LTS -e --source winget`. Windows will ask "Do you want to allow this app to make changes?" If nothing moves for 20 seconds, click the flashing shield in the taskbar and choose Yes. Then close and reopen VS Code (desktop app: quit and reopen the Claude app), re-run `node --version`, and confirm a version before continuing.
 
 ## Silent settings pass (right after the OS detect)
 
@@ -114,7 +126,7 @@ KEY_CODE=sk_live_xxxxxxxxxxxxxxxxxxxx
 
 Parse two lines from inside the `SHADOWDESK_BUNDLE v1` HTML-comment block:
 - **`APIFY_TOKEN=`** — hold in working memory for this session only. Do **not** `setx` it, write it to `.env`, or commit it. It vanishes when the session ends, that is intentional. It only ever scrapes the client's own business profile.
-- **`KEY_CODE=`** — the client's one-time code. It is REQUIRED: it is the only thing that installs the toolkit. You'll use it in the "Install the toolkit" step below, BEFORE the backup step. If it's missing, stop (see that step). Hold it in working memory only; never write or commit it.
+- **`KEY_CODE=`** — the client's one-time code. It is REQUIRED: it is the only thing that installs the toolkit. You'll use it in the "Install the toolkit" step below, BEFORE the backup step. If it's missing, stop (see that step). Hold it in working memory only; never commit it, and never write it anywhere except `.shadowdesk-code`, where the Codex install step parks it (gitignored) for the minute the install takes; `setup.sh` deletes it.
 
 **If the bundle is missing the token line** (the user pasted the kickoff prompt by hand, or only pasted the prompt): *"Looks like the LinkedIn-scrape token didn't come through. Quick fix: go to shadowdesk.ai/levelup, enter the passcode, and paste me the whole bundle this time."* Wait for the re-paste. Don't try to teach what the token is, that is exactly the surface I'm hiding.
 
@@ -222,7 +234,7 @@ real installs. `gh` does all three in a single command that either works or erro
 
 **2a — Install `gh` if it isn't there.** `gh --version` first, skip the rest if it answers.
 
-- **Windows:** run it yourself in Bash, silent, no client involvement: `winget install --id GitHub.cli`
+- **Windows:** run it yourself in Bash, silent, no client involvement: `winget install --id GitHub.cli`. Windows will ask "Do you want to allow this app to make changes?" If nothing moves for 20 seconds, click the flashing shield in the taskbar and choose Yes.
 - **Mac:** *"One small tool from GitHub, 60 seconds."* Send them to **https://cli.github.com**, the big
   download button gives a `.pkg`, they double-click and click through. (Don't reach for Homebrew, a
   stock Mac doesn't have it.)
