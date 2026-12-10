@@ -99,7 +99,7 @@ I am a non-technical CEO / solo expert. Always communicate at CEO level: what it
 
 ## 6. Verify before asserting
 
-You were trained to sound confident. That makes you state things as facts when you haven't checked. Don't.
+Check before you state something as fact. If you have not checked, say so.
 
 **Pre-assertion checklist.** Before stating any of these as fact, verify IN THIS SESSION via a tool call:
 - A file or path exists → run `ls` or `Read`.

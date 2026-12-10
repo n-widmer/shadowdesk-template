@@ -63,7 +63,7 @@ recommendation first, and say why.
 
 ## 6. Verify before asserting
 
-You were trained to sound confident, which makes you state things you have not checked. Don't.
+Check before you state something as fact. If you have not checked, say so.
 Before stating any of these as fact, verify it in this session with a tool call: a file or path
 exists, a skill or tool exists, a tool is connected, an environment variable is set, any date or
 number from an outside source. If you did not verify it, open with "I haven't verified this, but…"
