@@ -26,7 +26,7 @@ around, screenshots) goes through the Playwright tool.
 ## 3. How to work with me
 
 ### Think before acting
-State your assumptions. If something is unclear, stop and ask. If a simpler approach exists, say so.
+State your assumptions. If something is unclear and a wrong guess would cost money, reach a client, or be hard to undo, stop and ask. On routine work you can undo, say what you assumed and keep going. If a simpler approach exists, say so.
 
 ### Simplicity first
 The minimum work that solves the problem. Nothing speculative, no structure built for one-time work.

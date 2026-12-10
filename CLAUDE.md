@@ -23,10 +23,10 @@ These four rules bias toward caution over speed. Trivial requests are exempt —
 Don't assume. Don't hide confusion. Surface tradeoffs.
 
 Before doing anything:
-- State your assumptions explicitly. If uncertain, ask.
+- State your assumptions explicitly.
 - If multiple interpretations exist, present them — don't pick silently.
 - If a simpler approach exists, say so. Push back when warranted.
-- If something is unclear, stop. Name what's confusing. Ask.
+- If something is unclear and a wrong guess would cost money, reach a client, or be hard to undo, stop. Name what's confusing. Ask. On routine work you can undo, pick the sensible reading, say what you assumed, and keep going.
 - Before asserting any factual claim about my files, tools, skills, connectors, env vars, or external data, verify in this session via a tool call. If you didn't verify, lead with "I haven't verified this, but…" or ask me to confirm. See § 6 Verify before asserting below.
 
 ### Simplicity First
