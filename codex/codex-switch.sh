@@ -313,6 +313,9 @@ for (const [event, file, args, extra] of [
   ["UserPromptSubmit", "turn-reminder.mjs", "--codex", { timeout: 5 }],
   ["Stop", "backup.mjs", "save --codex", { timeout: 45, statusMessage: "ShadowDesk: backing up" }],
   ["SessionEnd", "backup.mjs", "save --final --codex", { timeout: 3 }],
+  // 0.34.0: the endless run. Inert unless a chat was armed by its launch line, and it lets go on any
+  // error. Listed after the backup save. A new entry, so the client trusts it once in /hooks.
+  ["Stop", "endless-guard.mjs", "--codex", { timeout: 15, statusMessage: "ShadowDesk: endless run" }],
 ]) {
   const mine = (g) => Array.isArray(g && g.hooks) && g.hooks.some((h) => String(h && h.command || "").endsWith(`${file}" ${args}`));
   const c = node(file, args);
