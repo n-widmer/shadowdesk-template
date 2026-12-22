@@ -70,7 +70,7 @@ You do not prepare anything for this part. I walk you through it live. Here is t
 
 **2. Open your personal link.** I send you a private link that is just for you. You open it, enter the passcode I gave you, and it shows you two things to copy.
 
-**3. Copy ShadowDesk onto your machine.** The link gives you one line to paste into your VS Code terminal. Paste it, press Enter, and a new **shadowdesk** folder lands on your computer. Then you open that folder in VS Code (File, then Open Folder), and if it asks whether you trust the authors, click **Yes**.
+**3. Copy ShadowDesk onto your machine.** The link gives you one line to paste into your VS Code terminal. Paste it, press Enter, and a new **SecondBrain** folder lands on your computer. Then you open that folder in VS Code (File, then Open Folder), and if it asks whether you trust the authors, click **Yes**.
 
 **4. Paste one bundle into the chat.** The link gives you one more block of text. You paste that into the **chat panel** (the spark icon), not the terminal, and send it. From here your AI introduces itself and sets everything up: your backup, your voice tool, your settings, your live updates, a quick look at your business, and your old ChatGPT and Claude chats. It shows you what it pulled from those chats and saves nothing you don't approve.
 
@@ -105,10 +105,10 @@ That is the whole pre-call list. No VS Code, no extension.
 
 1. **Install two small tools, together.** Git and Node, the same two engines from the main path, a couple minutes each. I talk you through every click. On this path there is one extra tiny install, GitHub's own helper tool, and I walk you through that one too.
 2. **Open your personal link**, enter the passcode I gave you.
-3. **Copy ShadowDesk onto your machine, the easy way.** There is no terminal in the Claude app, and that is the point: you paste the copy line from your link **straight into the Claude chat**, and your AI runs it for you. Then the app asks which folder to work in, and you pick the new **shadowdesk** folder.
+3. **Copy ShadowDesk onto your machine, the easy way.** There is no terminal in the Claude app, and that is the point: you paste the copy line from your link **straight into the Claude chat**, and your AI runs it for you. Then the app asks which folder to work in, and you pick the new **SecondBrain** folder.
 4. **Paste the bundle into the same chat.** From here it is the same as the main path: your AI introduces itself and sets up your backup, your voice tool, your settings, your live updates, and a quick look at your business.
 5. **One extra moment on this path:** when we switch on your backup, GitHub shows a short pairing code (something like `ABCD-1234`) and your AI tells you exactly where to type it. That is a pairing code, not a password. The no-secrets promise holds.
-6. **Quit and reopen, then the final check.** Near the end you fully quit the Claude app, open it back up, pick the shadowdesk folder again, and type `/shadowdesk:doctor` in the chat. **You should see:** green checks.
+6. **Quit and reopen, then the final check.** Near the end you fully quit the Claude app, open it back up, pick the SecondBrain folder again, and type `/shadowdesk:doctor` in the chat. **You should see:** green checks.
 7. **Build your first tool**, same as the main path, before we hang up.
 
 ---

@@ -14,13 +14,13 @@
 #   an older AGENTS.md / .gitignore (a first-version Codex folder) -> the memory/ line and the two
 #                         per-machine ignore lines are added once; nothing else in them changes
 #
-# Run it from inside the shadowdesk folder, once, before codex-switch.sh --here:
+# Run it from inside the SecondBrain folder, once, before codex-switch.sh --here:
 #   bash codex/codex-setup.sh
 set -euo pipefail
 
 die() { echo "STOP: $*" >&2; exit 1; }
 
-[ -f SKILLS.md ] && [ -d references ] || die "run this from inside the shadowdesk folder (cd there first)."
+[ -f SKILLS.md ] && [ -d references ] || die "run this from the top of your SecondBrain folder (the one with SKILLS.md)."
 
 BASE="${USERPROFILE:+$(cygpath "$USERPROFILE" 2>/dev/null || printf '%s' "${USERPROFILE//\\//}")}"
 BASE="${BASE:-$HOME}"

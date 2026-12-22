@@ -40,7 +40,7 @@ Don't make the user tell you their OS; just know. But don't paper over a PowerSh
 
 Still before saying anything, run `echo "${CLAUDE_CODE_ENTRYPOINT:-}"`:
 
-- **`claude-desktop`** → the client is in the **Claude desktop app**, not VS Code. Remember it. Two things change, nothing else does: (1) every "close and reopen VS Code" below means **fully quit the Claude app (Mac: Cmd+Q; Windows: close every window), reopen it, and re-pick the shadowdesk folder**; (2) there is no user-facing terminal, so any command this skill says to run, YOU run in Bash — never ask the client to paste a command anywhere.
+- **`claude-desktop`** → the client is in the **Claude desktop app**, not VS Code. Remember it. Two things change, nothing else does: (1) every "close and reopen VS Code" below means **fully quit the Claude app (Mac: Cmd+Q; Windows: close every window), reopen it, and re-pick the SecondBrain folder**; (2) there is no user-facing terminal, so any command this skill says to run, YOU run in Bash — never ask the client to paste a command anywhere.
 - **Anything else** → VS Code extension or terminal Claude Code. Instructions read as written.
 
 Then resolve the plugin CLI once (the desktop app does not put a `claude` command on PATH; its own bundled binary lives at `$CLAUDE_CODE_EXECPATH` and supports all the plugin commands):
@@ -103,10 +103,10 @@ They load on the restart below.
 ### Then the restart (this is the one that makes the settings stick)
 
 Tell the client, plainly, no jargon (desktop app: swap "VS Code" for "the Claude app", and remind
-them to re-pick the shadowdesk folder after reopening):
+them to re-pick the SecondBrain folder after reopening):
 
 > I added a couple of tools that load when the app restarts. Close VS Code all the way, every
-> window, not just this tab. Then open it again and open the shadowdesk folder. Say **next** when
+> window, not just this tab. Then open it again and open the SecondBrain folder. Say **next** when
 > you're back, nothing is lost.
 
 *Reload Window* and closing a tab are not restarts; a full quit is. Don't check the permission mode
@@ -216,7 +216,7 @@ erases their history, and a new repo collides with their backup. Instead:
 The kickoff cloned a starter copy from my template. Before anything else, turn it into the client's OWN private, backed-up GitHub repo, and **prove it's real before you move on.** This step has silently half-failed on past setups (origin left pointing at my template, or a publish that made no commit), and nobody caught it until a later push failed. The discipline that kills that: **commit first, then publish, then verify against GitHub for real, then repair it yourself if the verify fails.** Never trust the button; trust the check.
 
 **1. Detach + make the first save (you drive this in Bash, this alone fixes half the old bug).**
-Confirm you're in the shadowdesk folder first (`pwd`, never run this anywhere else), then:
+Confirm you're in the SecondBrain folder this kickoff made (`pwd`, and `SKILLS.md` is in it; never run this anywhere else), then:
 ```
 rm -rf .git
 git init -b main
@@ -282,18 +282,18 @@ clone) and mention it to Nick in the wrap-up.
 
 **2c — Create and push, one command:**
 ```
-git remote remove origin 2>/dev/null; gh repo create shadowdesk --private --source=. --remote=origin --push
+git remote remove origin 2>/dev/null; gh repo create SecondBrain --private --source=. --remote=origin --push
 ```
 Stress **private** when you mention it, their real business data lives here.
 
 **If `gh` genuinely can't be installed** (locked-down machine, install blocked), fall back to the
 VS Code button: Source Control icon → **Publish to GitHub** → **Publish to GitHub private repository**
-→ name it **shadowdesk**. Then be extra strict about step 3, this is the path that half-fails.
+→ name it **SecondBrain**. Then be extra strict about step 3, this is the path that half-fails.
 
 **3. VERIFY FOR REAL, do not skip, do not trust the button (you drive this in Bash).**
 Wait for the client to confirm they clicked through. Then check against GitHub itself, not just a local string:
 ```
-git remote -v          # origin MUST show github.com/<their-account>/shadowdesk, NOT n-widmer
+git remote -v          # origin MUST show github.com/<their-account>/SecondBrain, NOT n-widmer
 git ls-remote origin   # actually contacts GitHub, success proves the repo exists, is reachable, and auth works
 git log --oneline -1   # the commit exists (guaranteed by step 1)
 ```
@@ -305,13 +305,23 @@ Never re-loop the VS Code button, that's what produced the bad state in the firs
 - **`gh` is installed and authed** (`gh auth status` succeeds), which is the normal case now that
   step 2 installs it, one command does everything:
   ```
-  git remote remove origin 2>/dev/null; gh repo create shadowdesk --private --source=. --remote=origin --push
+  git remote remove origin 2>/dev/null; gh repo create SecondBrain --private --source=. --remote=origin --push
   ```
-  If it fails with a name collision, the repo already exists from a half-finished attempt. Don't make
-  a second one, wire the folder to the existing one instead:
+  If it fails with a name collision, their account already has a repo called SecondBrain. Some people
+  name their own notes that, so check whose it is before you touch it:
+  ```
+  ME="$(gh api user --jq .login)"
+  if gh api "repos/$ME/SecondBrain/contents/SKILLS.md" --silent 2>/dev/null; then echo OURS
+  elif [ "$(gh repo view "$ME/SecondBrain" --json isEmpty --jq .isEmpty)" = true ]; then echo OURS
+  else echo THEIRS; fi
+  ```
+  **THEIRS:** never push to it. Run the create command above again with the name
+  `SecondBrain-ShadowDesk`, and expect that name in the step-3 checks.
+  **OURS:** it's left over from a half-finished attempt. Don't make a second one, wire the folder to
+  the existing one instead:
   ```
   git remote remove origin 2>/dev/null
-  git remote add origin https://github.com/<their-account>/shadowdesk.git
+  git remote add origin https://github.com/<their-account>/SecondBrain.git
   git branch -M main
   git push -u origin main
   ```
@@ -319,7 +329,7 @@ Never re-loop the VS Code button, that's what produced the bad state in the firs
   --git-protocol https --web` from step 2b, then `gh auth setup-git`, then retry the push. A stale
   sign-in reads exactly like a broken repo, check this before you go hunting.
 - **`gh` can't be installed at all:** guide a 30-second manual repo create,
-  > Go to **github.com/new**, name it **shadowdesk**, set it to **Private**, click **Create repository**, then paste me the URL it shows you.
+  > Go to **github.com/new**, name it **SecondBrain**, set it to **Private**, click **Create repository**, then paste me the URL it shows you.
 
   Then the same four lines as above with the URL they pasted. In VS Code the push authenticates
   through its built-in GitHub sign-in, no token needed. Anywhere else, `gh auth setup-git` from step
@@ -375,7 +385,7 @@ Nick normally switches this on by hand when he installs the extension, so this i
   1. **Ctrl + ,** (Mac: **Cmd + ,**) to open Settings.
   2. Search `allowDangerouslySkipPermissions` and tick the box.
   3. Search `initialPermissionMode` and set it to `bypassPermissions`.
-  4. Fully quit VS Code, reopen, reopen the shadowdesk folder.
+  4. Fully quit VS Code, reopen, reopen the SecondBrain folder.
 
   On VS Code the Bypass option isn't in the selector at all until step 2 is ticked, which is why
   picking it from the selector first never works. If they'd rather not, or it won't take after one
@@ -569,7 +579,7 @@ You (Nick at first, possibly future facilitators) are on Zoom or in-person, scre
 ### Pre-flight checklist (before /day-one starts)
 
 - [ ] Client has Mac or Windows laptop. **Chromebook = hard no.** ChromeOS (stock OR Crostini) can't reliably run npm / git CLI / browser-helper flows the ShadowDesk OS assumes. Escalate to "buy a real laptop first" before Day 1.
-- [ ] **Pick the surface, then hold it for the whole call.** Two supported paths: **(A) VS Code + Claude Code extension** (the original flow, every step below reads as written) or **(B) the Claude desktop app** (no VS Code at all — the app bundles its own Claude Code runtime, the client picks the shadowdesk folder with the app's folder picker, and Claude runs every command itself; the client never touches a terminal). On path B: every "reopen VS Code" below means "fully quit and reopen the Claude app, then re-pick the folder," the backup uses the `gh` sign-in flow from the backup step's 2b instead of the Publish button, and the plugin CLI resolves via `$CLAUDE_CODE_EXECPATH` (the skill's surface-detect handles this automatically).
+- [ ] **Pick the surface, then hold it for the whole call.** Two supported paths: **(A) VS Code + Claude Code extension** (the original flow, every step below reads as written) or **(B) the Claude desktop app** (no VS Code at all — the app bundles its own Claude Code runtime, the client picks the SecondBrain folder with the app's folder picker, and Claude runs every command itself; the client never touches a terminal). On path B: every "reopen VS Code" below means "fully quit and reopen the Claude app, then re-pick the folder," the backup uses the `gh` sign-in flow from the backup step's 2b instead of the Publish button, and the plugin CLI resolves via `$CLAUDE_CODE_EXECPATH` (the skill's surface-detect handles this automatically).
 - [ ] VS Code installed *(path A)* — or the Claude desktop app installed *(path B)*.
 - [ ] Claude Code extension installed *(path A only)*; client signed into their paid Claude account in whichever app they're on.
 - [ ] **Bypass permissions switched on by hand**, by you, right after the extension installs *(path A)*: Settings (Ctrl/Cmd + comma), tick `claudeCode.allowDangerouslySkipPermissions`, set `claudeCode.initialPermissionMode` to `bypassPermissions`, then fully quit and reopen VS Code. *(Path B: pick the most permissive mode in the app's session controls.)* The AI can't do this for them: Claude Code blocks an AI granting itself permissions, and Day One no longer tries.
@@ -579,7 +589,7 @@ You (Nick at first, possibly future facilitators) are on Zoom or in-person, scre
 - [ ] **Node.js installed**, a small engine a few skills run on. Windows: `winget install --id OpenJS.NodeJS.LTS -e --source winget`. Mac: download the **LTS** installer from [nodejs.org](https://nodejs.org) and double-click it (no Homebrew needed, see the explainer). Close and reopen VS Code after; verify with `node --version`.
 - [ ] **Chat exports requested** (Section A step 4 of `day-one-install.md`): ChatGPT a day or two before, Claude the morning of (its links die after 24 hours). Not there? Step 4 skips cleanly; don't hold the call for it.
 - [ ] GitHub account exists (free), or create one during the publish step; the sign-in screen has a "Create an account" link. Both paths now use the same `gh` browser sign-in + `gh repo create` flow (backup step 2). The VS Code "Publish to GitHub" button is a fallback only, for a machine where `gh` can't be installed. Either way the backup step **commits first, verifies against GitHub for real (`git ls-remote origin`), and self-repairs from the terminal** if the publish flakes, so a half-failed publish gets caught and fixed in the session instead of surfacing later as a dead backup.
-- [ ] `shadowdesk.ai/levelup` → enter passcode → run **Step 1** (clones the starter ShadowDesk OS into Downloads; on path B, Claude runs the clone line itself from chat) → open the `shadowdesk` folder (path A: **File → Open Folder**; path B: the Claude app's folder picker) → paste the **Step 2** kickoff bundle into Claude Code chat. `/day-one` starts, and its FIRST action turns the cloned folder into the client's own private GitHub repo (detaches the template, then guides "Publish to GitHub private repository").
+- [ ] `shadowdesk.ai/levelup` → enter passcode → run **Step 1** (clones the starter ShadowDesk OS into Downloads; on path B, Claude runs the clone line itself from chat) → open the `SecondBrain` folder (path A: **File → Open Folder**; path B: the Claude app's folder picker) → paste the **Step 2** kickoff bundle into Claude Code chat. `/day-one` starts, and its FIRST action turns the cloned folder into the client's own private GitHub repo (detaches the template, then guides "Publish to GitHub private repository").
 - [ ] **Nothing ships in the clone. The toolkit installs from the paid marketplace, using the client's key, during Day One.** No key means no toolkit and Day One stops, by design. **The key folds into Day One:** their personal `shadowdesk.ai/levelup?k=<code>` link injects a `KEY_CODE` into the kickoff bundle, and `/day-one` runs the self-verifying `/shadowdesk:key` switch BEFORE the backup step (while the clone's git is still pristine — the switch depends on that). A client with no `KEY_CODE` in the bundle just stays on the free starter, and you can key them up later. Either way the kickoff page is two steps (clone → Day One), not three; the scary 5-command paste is gone.
 
 **If the client asks what any of these installs are, don't improvise jargon.** The plain-English, no-background answers for every tool above (VS Code, Git, GitHub, Node.js, Git Bash vs PowerShell, and why we skip Homebrew on Mac) live in [`references/whats-getting-installed.md`](../../../references/whats-getting-installed.md). Read it to them.

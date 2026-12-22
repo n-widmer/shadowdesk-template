@@ -22,7 +22,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 die() { echo "STOP: $*" >&2; exit 1; }
-[ -f SKILLS.md ] && [ -d references ] || die "run this from the top of your ShadowDesk folder."
+[ -f SKILLS.md ] && [ -d references ] || die "run this from the top of your SecondBrain folder (the one with SKILLS.md)."
 
 AGENT=""; CODE=""
 while [ $# -gt 0 ]; do

@@ -79,7 +79,7 @@ Three skills that used to live in this folder now live there: `/shadowdesk:brain
 
 **Status:** `[live]`
 
-**Purpose.** Topic-loader. Resolves a named client / project / initiative to its folder under `shadowdesk/clients/` or `shadowdesk/projects/`, fans out in parallel across the folder + auto-memory + wired connectors (Gmail, Calendar, HubSpot, Otter, Notion, Drive), and hands back a tight chat-only briefing. Empty sections get omitted entirely (no filler). Bare invocation surfaces a recent-folders menu.
+**Purpose.** Topic-loader. Resolves a named client / project / initiative to its folder under `clients/` or `projects/`, fans out in parallel across the folder + auto-memory + wired connectors (Gmail, Calendar, HubSpot, Otter, Notion, Drive), and hands back a tight chat-only briefing. Empty sections get omitted entirely (no filler). Bare invocation surfaces a recent-folders menu.
 
 **Invoke when I say:**
 - "load up Atlas Brewery for me"
