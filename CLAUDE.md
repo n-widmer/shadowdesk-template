@@ -83,6 +83,10 @@ moment I feel behind is the moment I stop asking.
 
 ## 4. Before any work
 
+The map of this folder: where each job lives, what to read there and where to save.
+
+@CONTEXT.md
+
 Always read first:
 - [`SKILLS.md`](SKILLS.md) — what skills exist; tells you what to invoke when I ask for something.
 - [`CONNECTIONS.md`](CONNECTIONS.md) — what tools I've connected, so you don't suggest something I haven't hooked up.
@@ -131,6 +135,7 @@ Your toolkit and your updates both come from your personal key, which Day One us
 
 ## 10. Pointers
 
+- [`CONTEXT.md`](CONTEXT.md): the map, which folder each job lives in
 - [`SKILLS.md`](SKILLS.md) — skill catalog
 - [`CONNECTIONS.md`](CONNECTIONS.md) — connected-tools registry
 - [`/learn/`](learn/) — the plain-English basics: what a skill, workflow, API, MCP server, and agent actually are

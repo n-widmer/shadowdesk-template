@@ -46,7 +46,8 @@ example. Do it the first time, not the third.
 
 ## 4. Before any work
 
-Read `SKILLS.md` (what my toolkit can do) and `CONNECTIONS.md` (what tools I have hooked up) first.
+Read `CONTEXT.md` (the map: which folder each job lives in, what to read there, and where to save),
+`SKILLS.md` (what my toolkit can do) and `CONNECTIONS.md` (what tools I have hooked up) first.
 Read the matching file in `/references/` before touching memory, security, git or backups, or API keys.
 
 **Backup health check** (once on a fresh setup, and any time GitHub acts up). Run `git remote -v`
@@ -94,6 +95,7 @@ a token anywhere. If any step ever shows me a raw key and asks me to copy it, I 
 
 ## 10. Pointers
 
+- `CONTEXT.md`: the map, which folder each job lives in
 - `SKILLS.md` — what my toolkit can do
 - `CONNECTIONS.md` — the tools I have connected
 - `/learn/` — plain-English basics: what a skill, a workflow, an API, and an agent actually are
